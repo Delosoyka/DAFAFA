@@ -36,9 +36,14 @@ jobs:
 
       - name: start mtproto proxy
         run: |
-          # Запускаем MTProto прокси локально на порту 1080
-          nohup mtg run "https://t.me/proxy?server=redflag.yazaebalsyadelatproxy.co.uk&port=443&secret=ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a616562616c73796164656c617470726f78792e6363" --bind 127.0.0.1:1080 > mtg.log 2>&1 &
+          # Запускаем MTProto прокси (НОВЫЙ РАБОЧИЙ ИЗ СКРИНШОТА)
+          nohup mtg run "https://t.me/proxy?server=meadowriver.hezonglade.space&port=443&secret=eea4e91b0e8b6f04da0196cfbd4224f7d9b6178692e6f9a6f6e2e7275" --bind 127.0.0.1:1080 > mtg.log 2>&1 &
           sleep 3
+          
+          # Выводим лог, чтобы видеть, запустился ли прокси
+          echo "--- LOG MTG ---"
+          cat mtg.log
+          echo "---------------"
 
       - name: run bot
         env:
