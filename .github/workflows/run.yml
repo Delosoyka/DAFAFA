@@ -36,7 +36,6 @@ jobs:
           ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
           OWNER_TG: ${{ secrets.OWNER_TG }}
           FERNET_KEY: ${{ secrets.FERNET_KEY }}
-          # Сюда нужно вставить прокси для Telegram (например: http://user:pass@123.45.67.89:8080)
           PROXY_URL: ${{ secrets.PROXY_URL }}
           HEADLESS: "1"
           DAILY_CAP: "50"
