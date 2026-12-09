@@ -28,6 +28,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install aiogram==3.13.1 aiosqlite==0.20.0 cryptography==43.0.1 playwright==1.47.0 aiohttp-socks
           playwright install --with-deps chromium
+          
+          # Скачиваем mtg (MTProto клиент)
+          wget https://github.com/9seconds/mtg/releases/download/v2.1.7/mtg-2.1.7-linux-amd64.tar.gz
+          tar -xzf mtg-2.1.7-linux-amd64.tar.gz
+          mv mtg-2.1.7-linux-amd64/mtg /usr/local/bin/
+
+      - name: start mtproto proxy
+        run: |
+          # Запускаем MTProto прокси локально на порту 1080
+          nohup mtg run "https://t.me/proxy?server=redflag.yazaebalsyadelatproxy.co.uk&port=443&secret=ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a616562616c73796164656c617470726f78792e6363" --bind 127.0.0.1:1080 > mtg.log 2>&1 &
+          sleep 3
 
       - name: run bot
         env:
@@ -36,7 +47,6 @@ jobs:
           ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
           OWNER_TG: ${{ secrets.OWNER_TG }}
           FERNET_KEY: ${{ secrets.FERNET_KEY }}
-          PROXY_URL: ${{ secrets.PROXY_URL }}
           HEADLESS: "1"
           DAILY_CAP: "50"
         run: python bot.py
