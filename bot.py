@@ -26,12 +26,11 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-# ---------------- НАСТРОЙКИ ----------------
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
 OWNER_TG = os.getenv("OWNER_TG", "").strip()
 FERNET_KEY = os.getenv("FERNET_KEY", "")
-PROXY_URL = os.getenv("PROXY_URL", "")
+PROXY_URL = os.getenv("PROXY_URL", "socks5://127.0.0.1:1080") # Локальный прокси от mtg
 
 DB_PATH = os.getenv("DB_PATH", "bot.sqlite3")
 HEADLESS = os.getenv("HEADLESS", "1") == "1"
@@ -653,12 +652,9 @@ async def inbox_loop(acc_id, stop, notify_chat_id):
         except Exception: pass
         await asyncio.sleep(120)
 
-# Подключение прокси для Telegram
-if PROXY_URL:
-    session = AiohttpSession(proxy=PROXY_URL)
-    bot = Bot(BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-else:
-    bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+# ПОДКЛЮЧЕНИЕ ЧЕРЕЗ ЛОКАЛЬНЫЙ SOCKS5 ОТ MTG
+session = AiohttpSession(proxy=PROXY_URL)
+bot = Bot(BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 
 router = Router()
 TASKS, STOPS = {}, {}
@@ -810,7 +806,7 @@ async def acc_login(m: Message, state: FSMContext):
 async def acc_pass(m: Message, state: FSMContext):
     await state.update_data(password=m.text.strip())
     await state.set_state(AddAcc.proxy)
-    await m.answer("Прокси (обязательно для Gde.ru, или /skip):")
+    await m.answer("Прокси (для Gde.ru, или /skip):")
 
 @router.message(AddAcc.proxy)
 async def acc_proxy(m: Message, state: FSMContext):
