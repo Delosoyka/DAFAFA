@@ -26,11 +26,13 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+# ---------------- НАСТРОЙКИ ----------------
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
 OWNER_TG = os.getenv("OWNER_TG", "").strip()
 FERNET_KEY = os.getenv("FERNET_KEY", "")
-PROXY_URL = os.getenv("PROXY_URL", "") # Прокси для Telegram API
+PROXY_URL = os.getenv("PROXY_URL", "")
+
 DB_PATH = os.getenv("DB_PATH", "bot.sqlite3")
 HEADLESS = os.getenv("HEADLESS", "1") == "1"
 DAILY_CAP = int(os.getenv("DAILY_CAP", "50"))
@@ -473,7 +475,6 @@ class SiteAdapter:
                 await self.page.mouse.wheel(0, 2000)
                 await asyncio.sleep(0.5)
             
-            # Если страница - это ОДНО объявление, парсим только его
             if "/tovar_" in url or "/files/" in url:
                 page_title = await self.page.title()
                 listing_id = url.split("/")[-1].split("?")[0]
@@ -652,6 +653,7 @@ async def inbox_loop(acc_id, stop, notify_chat_id):
         except Exception: pass
         await asyncio.sleep(120)
 
+# Подключение прокси для Telegram
 if PROXY_URL:
     session = AiohttpSession(proxy=PROXY_URL)
     bot = Bot(BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
