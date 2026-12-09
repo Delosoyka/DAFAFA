@@ -15,6 +15,7 @@ from playwright.async_api import async_playwright
 
 from aiogram import Bot, Dispatcher, Router, F
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -29,6 +30,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()}
 OWNER_TG = os.getenv("OWNER_TG", "").strip()
 FERNET_KEY = os.getenv("FERNET_KEY", "")
+PROXY_URL = os.getenv("PROXY_URL", "") # Прокси для Telegram API
 DB_PATH = os.getenv("DB_PATH", "bot.sqlite3")
 HEADLESS = os.getenv("HEADLESS", "1") == "1"
 DAILY_CAP = int(os.getenv("DAILY_CAP", "50"))
@@ -474,10 +476,8 @@ class SiteAdapter:
             # Если страница - это ОДНО объявление, парсим только его
             if "/tovar_" in url or "/files/" in url:
                 page_title = await self.page.title()
-                # Извлекаем ID из URL
                 listing_id = url.split("/")[-1].split("?")[0]
                 uname = "Продавец"
-                # Пытаемся найти имя продавца на странице (если есть)
                 name_loc = await first_visible(self.page, ['.v3-seller__name', '.user-name'], 2000)
                 if name_loc:
                     uname = await name_loc.inner_text()
@@ -490,9 +490,8 @@ class SiteAdapter:
                     "user_name": uname,
                     "user_avatar": ""
                 })
-                break # Если это одно объявление, не нужно искать пагинацию
+                break 
             
-            # Иначе парсим как категорию
             for r in (await self.page.evaluate(self.cfg["card_js"]) or []):
                 if r["listing_id"] in seen: continue
                 seen.add(r["listing_id"])
@@ -653,7 +652,12 @@ async def inbox_loop(acc_id, stop, notify_chat_id):
         except Exception: pass
         await asyncio.sleep(120)
 
-bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+    bot = Bot(BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+else:
+    bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+
 router = Router()
 TASKS, STOPS = {}, {}
 SITE_TITLES = {"leboard": "Leboard.ru", "gde": "Gde.ru"}
