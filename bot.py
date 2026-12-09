@@ -303,10 +303,23 @@ SITES = {
     "gde": {
         "base": "https://gde.ru",
         "login_url": "https://gde.ru/login", 
-        "login_fields": ['input[name="email"]', 'input[name="login"]'],
-        "pass_fields": ['input[name="password"]'],
-        "submit": ['button[type="submit"]', 'input[type="submit"]'],
-        "logged_markers": ["выйти", "мой профиль", "мои объявления"],
+        "login_fields": [
+            'input[name="email"]', 
+            'input[name="login"]', 
+            'input[type="email"]',
+            'input[placeholder*="mail"]'
+        ],
+        "pass_fields": [
+            'input[name="password"]', 
+            'input[type="password"]',
+            'input[placeholder*="ароль"]'
+        ],
+        "submit": [
+            'button[type="submit"]', 
+            'input[type="submit"]', 
+            'button:has-text("Войти")'
+        ],
+        "logged_markers": ["выйти", "мой профиль", "мои объявления", "личный кабинет"],
         "page_param": "?page=", 
         "chat_btn": [
             'button:has-text("Написать сообщение")', 
@@ -321,14 +334,12 @@ SITES = {
         "card_js": r"""
         () => {
           const out = [];
-          // Ищем карточки товаров (v3-goods__item - это стандартный класс для товаров)
           const cards = document.querySelectorAll('.v3-goods__item, .v3-goods');
           for (const card of cards) {
             const a = card.querySelector('a[href*="/"]');
             if (!a) continue;
             const href = a.href.split('#')[0].split('?')[0];
             
-            // Извлекаем ID объявления из ссылки
             let listing_id = href.match(/\/[a-zA-Z0-9_]+$/)?.[0] || href.split('/').pop();
             if (!listing_id) continue;
             
@@ -417,6 +428,12 @@ class SiteAdapter:
         await self.page.goto(self.cfg["login_url"], wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(random.uniform(2, 4))
         
+        # Ищем кнопку "Войти" (если она есть), чтобы открыть форму
+        login_btn = await first_visible(self.page, ['button:has-text("Войти")', 'a:has-text("Войти")'], 3000)
+        if login_btn:
+            await login_btn.click()
+            await asyncio.sleep(1.5)
+
         login = await first_visible(self.page, self.cfg["login_fields"], 15000)
         if not login: raise RuntimeError("login: не нашёл поле почты")
             
@@ -468,7 +485,7 @@ class SiteAdapter:
         p = await self.ctx.new_page()
         try:
             await p.goto(target["url"], wait_until="domcontentloaded", timeout=30000)
-            await asyncio.sleep(2.0) # Даем время Vue загрузиться
+            await asyncio.sleep(2.0) 
             
             btn = await first_visible(p, self.cfg["chat_btn"], 8000)
             if not btn: return False
@@ -512,7 +529,9 @@ class SiteAdapter:
 
 async def account_loop(acc_id, stop, notify_chat_id):
     async def log(text, target=None):
-        msg_text = f"🤖 Акк #{acc_id} ({acc['site']}): {text}"
+        acc = await get_account(acc_id)
+        site_name = SITE_TITLES.get(acc['site'], acc['site']) if acc else "?"
+        msg_text = f"🤖 Акк #{acc_id} ({site_name}): {text}"
         try:
             if target and target["user_avatar"]:
                 await bot.send_photo(chat_id=notify_chat_id, photo=target["user_avatar"], caption=msg_text, parse_mode="HTML")
