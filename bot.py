@@ -302,34 +302,30 @@ SITES = {
     },
     "gde": {
         "base": "https://gde.ru",
-        "login_url": "https://gde.ru/login", 
-        "login_fields": [
-            'input[name="email"]', 
-            'input[name="login"]', 
-            'input[type="email"]',
-            'input[placeholder*="mail"]'
-        ],
-        "pass_fields": [
-            'input[name="password"]', 
-            'input[type="password"]',
-            'input[placeholder*="ароль"]'
-        ],
-        "submit": [
-            'button[type="submit"]', 
-            'input[type="submit"]', 
-            'button:has-text("Войти")'
-        ],
+        "login_url": "https://gde.ru/", 
+        "login_fields": [],
+        "pass_fields": [],
+        "submit": [],
         "logged_markers": ["выйти", "мой профиль", "мои объявления", "личный кабинет"],
         "page_param": "?page=", 
         "chat_btn": [
-            'button:has-text("Написать сообщение")', 
-            'a:has-text("Написать")',
-            '.v3-goods__actions button',
-            '.v3-goods__actions a'
+            'a.nwrite-msg', 
+            'a.vb.msg', 
+            'a[href*="#comments"]',
+            'button:has-text("Написать сообщение")'
         ],
-        "input": ['textarea', 'input[type="text"][name="message"]'],
-        "send": ['button:has-text("Отправить")', 'input[type="submit"]'],
-        "sent_marker": ['text=Сообщение отправлено', '.success-message'],
+        "input": [
+            'textarea', 
+            'input[type="text"][name="message"]', 
+            'input[name="message"]',
+            '#comment-text'
+        ],
+        "send": [
+            'button:has-text("Отправить")', 
+            'input[type="submit"]', 
+            'button:has-text("Отправить сообщение")'
+        ],
+        "sent_marker": ['text=Сообщение отправлено', '.success-message', '.comment-item'],
         "inbox_url": "https://gde.ru/messages",
         "card_js": r"""
         () => {
@@ -416,6 +412,9 @@ class SiteAdapter:
             if self._pw: await self._pw.stop()
 
     async def is_logged(self):
+        if self.acc["site"] == "gde":
+            return True
+        
         try:
             await self.page.goto(self.cfg["base"] + "/", wait_until="domcontentloaded", timeout=30000)
             await asyncio.sleep(random.uniform(1, 2))
@@ -425,15 +424,12 @@ class SiteAdapter:
             return False
 
     async def login(self):
+        if self.acc["site"] == "gde":
+            return
+
         await self.page.goto(self.cfg["login_url"], wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(random.uniform(2, 4))
         
-        # Ищем кнопку "Войти" (если она есть), чтобы открыть форму
-        login_btn = await first_visible(self.page, ['button:has-text("Войти")', 'a:has-text("Войти")'], 3000)
-        if login_btn:
-            await login_btn.click()
-            await asyncio.sleep(1.5)
-
         login = await first_visible(self.page, self.cfg["login_fields"], 15000)
         if not login: raise RuntimeError("login: не нашёл поле почты")
             
@@ -489,8 +485,18 @@ class SiteAdapter:
             
             btn = await first_visible(p, self.cfg["chat_btn"], 8000)
             if not btn: return False
-            await btn.click()
-            await asyncio.sleep(1.5) 
+            
+            # Для Gde.ru кнопка - это ссылка на комментарии. Берем href
+            if self.acc["site"] == "gde":
+                href = await btn.get_attribute("href")
+                if href:
+                    if not href.startswith("http"):
+                         href = "https://gde.ru" + href
+                    await p.goto(href, wait_until="domcontentloaded", timeout=30000)
+                    await asyncio.sleep(2.0)
+            else:
+                await btn.click()
+                await asyncio.sleep(1.5) 
             
             box = await first_visible(p, self.cfg["input"], 5000)
             if not box: return False
@@ -548,7 +554,9 @@ async def account_loop(acc_id, stop, notify_chat_id):
                 continue
 
             async with SiteAdapter(acc) as ad:
-                if acc["status"] == "new" or not acc["state"] or not await ad.is_logged():
+                if acc["site"] == "gde":
+                    await log("✅ Площадка Gde.ru (вход не требуется).")
+                elif acc["status"] == "new" or not acc["state"] or not await ad.is_logged():
                     await log("🔄 Пытаюсь авторизоваться...")
                     try:
                         await ad.login()
