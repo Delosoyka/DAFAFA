@@ -14,7 +14,8 @@ permissions:
 
 jobs:
   run:
-    runs-on: ubuntu-latest
+    # ВАЖНО: Откатываемся на 22.04, чтобы mtg завелся
+    runs-on: ubuntu-22.04
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -29,18 +30,17 @@ jobs:
           pip install aiogram==3.13.1 aiosqlite==0.20.0 cryptography==43.0.1 playwright==1.47.0 aiohttp-socks
           playwright install --with-deps chromium
           
-          # Скачиваем mtg (MTProto клиент)
           wget https://github.com/9seconds/mtg/releases/download/v2.1.7/mtg-2.1.7-linux-amd64.tar.gz
           tar -xzf mtg-2.1.7-linux-amd64.tar.gz
           mv mtg-2.1.7-linux-amd64/mtg /usr/local/bin/
 
       - name: start mtproto proxy
         run: |
-          # Запускаем MTProto прокси (НОВЫЙ РАБОЧИЙ ИЗ СКРИНШОТА)
+          # Запускаем MTProto прокси
           nohup mtg run "https://t.me/proxy?server=meadowriver.hezonglade.space&port=443&secret=eea4e91b0e8b6f04da0196cfbd4224f7d9b6178692e6f9a6f6e2e7275" --bind 127.0.0.1:1080 > mtg.log 2>&1 &
           sleep 3
           
-          # Выводим лог, чтобы видеть, запустился ли прокси
+          # ВЫВОДИМ ЛОГ (ты должен это увидеть в Actions)
           echo "--- LOG MTG ---"
           cat mtg.log
           echo "---------------"
