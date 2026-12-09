@@ -470,6 +470,29 @@ class SiteAdapter:
             for _ in range(3):
                 await self.page.mouse.wheel(0, 2000)
                 await asyncio.sleep(0.5)
+            
+            # Если страница - это ОДНО объявление, парсим только его
+            if "/tovar_" in url or "/files/" in url:
+                page_title = await self.page.title()
+                # Извлекаем ID из URL
+                listing_id = url.split("/")[-1].split("?")[0]
+                uname = "Продавец"
+                # Пытаемся найти имя продавца на странице (если есть)
+                name_loc = await first_visible(self.page, ['.v3-seller__name', '.user-name'], 2000)
+                if name_loc:
+                    uname = await name_loc.inner_text()
+                
+                rows.append({
+                    "listing_id": listing_id,
+                    "target_user_id": uname,
+                    "title": page_title[:70],
+                    "url": url,
+                    "user_name": uname,
+                    "user_avatar": ""
+                })
+                break # Если это одно объявление, не нужно искать пагинацию
+            
+            # Иначе парсим как категорию
             for r in (await self.page.evaluate(self.cfg["card_js"]) or []):
                 if r["listing_id"] in seen: continue
                 seen.add(r["listing_id"])
@@ -486,7 +509,6 @@ class SiteAdapter:
             btn = await first_visible(p, self.cfg["chat_btn"], 8000)
             if not btn: return False
             
-            # Для Gde.ru кнопка - это ссылка на комментарии. Берем href
             if self.acc["site"] == "gde":
                 href = await btn.get_attribute("href")
                 if href:
@@ -852,7 +874,7 @@ async def tgt_add(c: CallbackQuery, state: FSMContext):
 async def tgt_site(c: CallbackQuery, state: FSMContext):
     await state.update_data(site=c.data.split(":")[1])
     await state.set_state(AddTgt.data)
-    await c.message.edit_text("Пришли ссылку на категорию (например, https://gde.ru/tovari_dlya_detei):")
+    await c.message.edit_text("Пришли ссылку на объявление или категорию:")
 
 @router.message(AddTgt.data)
 async def tgt_data(m: Message, state: FSMContext):
@@ -860,7 +882,7 @@ async def tgt_data(m: Message, state: FSMContext):
     await state.clear()
     acc = next((a for a in await accounts_of(m.from_user.id) if a["site"] == d.get("site")), None)
     if not acc: return await m.answer("Сначала добавь аккаунт для этой площадки.", reply_markup=menu())
-    await m.answer("Собираю (если Gde, может потребоваться прокси)...")
+    await m.answer("Собираю...")
     total = 0
     try:
         async with SiteAdapter(acc) as ad:
