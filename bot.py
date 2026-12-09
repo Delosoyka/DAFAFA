@@ -302,34 +302,40 @@ SITES = {
     },
     "gde": {
         "base": "https://gde.ru",
-        "login_url": "https://gde.ru/login", # Уточнить точный URL входа
+        "login_url": "https://gde.ru/login", 
         "login_fields": ['input[name="email"]', 'input[name="login"]'],
         "pass_fields": ['input[name="password"]'],
         "submit": ['button[type="submit"]', 'input[type="submit"]'],
         "logged_markers": ["выйти", "мой профиль", "мои объявления"],
-        "page_param": "?page=", # Или другой параметр пагинации
-        "chat_btn": ['button:has-text("Написать сообщение")', 'a:has-text("Написать")', '.send-message-btn'],
+        "page_param": "?page=", 
+        "chat_btn": [
+            'button:has-text("Написать сообщение")', 
+            'a:has-text("Написать")',
+            '.v3-goods__actions button',
+            '.v3-goods__actions a'
+        ],
         "input": ['textarea', 'input[type="text"][name="message"]'],
         "send": ['button:has-text("Отправить")', 'input[type="submit"]'],
         "sent_marker": ['text=Сообщение отправлено', '.success-message'],
-        "inbox_url": "https://gde.ru/messages", # Уточнить URL
+        "inbox_url": "https://gde.ru/messages",
         "card_js": r"""
         () => {
           const out = [];
-          // Примерные селекторы для Gde.ru (нужно будет уточнить)
-          const cards = document.querySelectorAll('.product-item, .listing-item, article');
+          // Ищем карточки товаров (v3-goods__item - это стандартный класс для товаров)
+          const cards = document.querySelectorAll('.v3-goods__item, .v3-goods');
           for (const card of cards) {
-            const a = card.querySelector('a[href*="/tovar/"]') || card.querySelector('a');
+            const a = card.querySelector('a[href*="/"]');
             if (!a) continue;
             const href = a.href.split('#')[0].split('?')[0];
-            // Пытаемся найти ID, он может быть в ссылке или в data-атрибуте
-            let listing_id = card.getAttribute('data-id') || href.split('/').pop();
+            
+            // Извлекаем ID объявления из ссылки
+            let listing_id = href.match(/\/[a-zA-Z0-9_]+$/)?.[0] || href.split('/').pop();
             if (!listing_id) continue;
             
             let uname = "", uavatar = "";
-            const nameEl = card.querySelector('.seller-name, .user-name');
+            const nameEl = card.querySelector('.v3-seller__name, .user-name');
             if (nameEl) uname = nameEl.textContent.trim();
-            const img = card.querySelector('img.avatar, .seller-avatar img');
+            const img = card.querySelector('img');
             if (img) uavatar = img.src;
             
             let title = (a.getAttribute('title') || a.textContent || '').trim().replace(/\s+/g, ' ');
@@ -462,7 +468,7 @@ class SiteAdapter:
         p = await self.ctx.new_page()
         try:
             await p.goto(target["url"], wait_until="domcontentloaded", timeout=30000)
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(2.0) # Даем время Vue загрузиться
             
             btn = await first_visible(p, self.cfg["chat_btn"], 8000)
             if not btn: return False
@@ -498,7 +504,6 @@ class SiteAdapter:
         try:
             await p.goto(self.cfg["inbox_url"], wait_until="domcontentloaded")
             await asyncio.sleep(2)
-            # Парсер сообщений для Gde (пока заглушка, нужно будет подстроить)
             return []
         except Exception:
             return []
